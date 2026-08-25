@@ -107,7 +107,7 @@ create table if not exists public.financial_periods (
   company_id   uuid not null references public.companies (id) on delete cascade,
   period_month date not null, -- always the 1st of the month
   status       text not null default 'open' check (status in ('open', 'closed')),
-  closed_by    uuid references public.profiles (id),
+  closed_by    uuid references public.profiles (id) on delete set null,
   closed_at    timestamptz,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
@@ -128,7 +128,7 @@ create table if not exists public.bank_accounts (
   opening_date       date,
   is_active          boolean not null default true,
   notes              text,
-  created_by         uuid default auth.uid() references public.profiles (id),
+  created_by         uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by         uuid,
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
@@ -154,7 +154,7 @@ create table if not exists public.sales_entries (
   notes            text,
   status           text not null default 'posted' check (status in ('posted', 'void')),
   void_reason      text,
-  created_by       uuid default auth.uid() references public.profiles (id),
+  created_by       uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by       uuid,
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
@@ -179,7 +179,7 @@ create table if not exists public.other_income (
   notes           text,
   status          text not null default 'posted' check (status in ('posted', 'void')),
   void_reason     text,
-  created_by      uuid default auth.uid() references public.profiles (id),
+  created_by      uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by      uuid,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
@@ -215,7 +215,7 @@ create table if not exists public.purchases (
   notes               text,
   status              text not null default 'posted' check (status in ('posted', 'void')),
   void_reason         text,
-  created_by          uuid default auth.uid() references public.profiles (id),
+  created_by          uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by          uuid,
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now(),
@@ -259,7 +259,7 @@ create table if not exists public.expenses (
   notes          text,
   status         text not null default 'posted' check (status in ('posted', 'void')),
   void_reason    text,
-  created_by     uuid default auth.uid() references public.profiles (id),
+  created_by     uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by     uuid,
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
@@ -289,7 +289,7 @@ create table if not exists public.investor_funding (
   notes               text,
   status              text not null default 'posted' check (status in ('posted', 'void')),
   void_reason         text,
-  created_by          uuid default auth.uid() references public.profiles (id),
+  created_by          uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by          uuid,
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now()
@@ -318,7 +318,7 @@ create table if not exists public.loans (
   notes                text,
   status               text not null default 'posted' check (status in ('posted', 'void')),
   void_reason          text,
-  created_by           uuid default auth.uid() references public.profiles (id),
+  created_by           uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by           uuid,
   created_at           timestamptz not null default now(),
   updated_at           timestamptz not null default now()
@@ -340,7 +340,7 @@ create table if not exists public.capital_contributions (
   notes             text,
   status            text not null default 'posted' check (status in ('posted', 'void')),
   void_reason       text,
-  created_by        uuid default auth.uid() references public.profiles (id),
+  created_by        uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by        uuid,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
@@ -362,7 +362,7 @@ create table if not exists public.fixed_assets (
   notes          text,
   status         text not null default 'posted' check (status in ('posted', 'void')),
   void_reason    text,
-  created_by     uuid default auth.uid() references public.profiles (id),
+  created_by     uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by     uuid,
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now()
@@ -396,7 +396,7 @@ create table if not exists public.bank_transactions (
   notes                 text,
   status                text not null default 'posted' check (status in ('posted', 'void')),
   void_reason           text,
-  created_by            uuid default auth.uid() references public.profiles (id),
+  created_by            uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by            uuid,
   created_at            timestamptz not null default now(),
   updated_at            timestamptz not null default now(),
@@ -427,7 +427,7 @@ create table if not exists public.inventory_periods (
   closing_inventory  numeric(18, 2) not null default 0 check (closing_inventory >= 0),
   adjustments        numeric(18, 2) not null default 0, -- +/- write-offs etc.
   notes              text,
-  created_by         uuid default auth.uid() references public.profiles (id),
+  created_by         uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by         uuid,
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now(),
@@ -455,7 +455,7 @@ create table if not exists public.vat_workings (
   relevant_turnover    numeric(18, 2) not null default 0 check (relevant_turnover >= 0),
   filing_status        text not null default 'draft' check (filing_status in ('draft', 'reviewed', 'filed')),
   notes                text,
-  created_by           uuid default auth.uid() references public.profiles (id),
+  created_by           uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by           uuid,
   created_at           timestamptz not null default now(),
   updated_at           timestamptz not null default now(),
@@ -480,7 +480,7 @@ create table if not exists public.cit_workings (
   cit_paid              numeric(18, 2) not null default 0 check (cit_paid >= 0),
   filing_status         text not null default 'draft' check (filing_status in ('draft', 'reviewed', 'filed')),
   notes                 text,
-  created_by            uuid default auth.uid() references public.profiles (id),
+  created_by            uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by            uuid,
   created_at            timestamptz not null default now(),
   updated_at            timestamptz not null default now(),
@@ -502,7 +502,7 @@ create table if not exists public.tax_entries (
   notes           text,
   status          text not null default 'posted' check (status in ('posted', 'void')),
   void_reason     text,
-  created_by      uuid default auth.uid() references public.profiles (id),
+  created_by      uuid default auth.uid() references public.profiles (id) on delete set null,
   updated_by      uuid,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
@@ -522,7 +522,7 @@ create table if not exists public.supporting_documents (
   file_name    text not null,
   content_type text,
   file_size    bigint,
-  uploaded_by  uuid default auth.uid() references public.profiles (id),
+  uploaded_by  uuid default auth.uid() references public.profiles (id) on delete set null,
   created_at   timestamptz not null default now()
 );
 create index if not exists supporting_documents_link_idx
