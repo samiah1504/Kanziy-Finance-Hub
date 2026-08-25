@@ -9,6 +9,7 @@ const ITEMS = [
   { to: '/transactions/loans', title: 'Loans', desc: 'Loan proceeds & repayments', ico: '🏛️' },
   { to: '/transactions/capital', title: 'Capital Contributions', desc: 'Share & additional capital', ico: '🧱' },
   { to: '/transactions/fixed-assets', title: 'Fixed Assets', desc: 'Assets for long-term business use', ico: '🏗️' },
+  { to: '/transactions/related', title: 'Related Businesses', desc: 'Track transactions involving other businesses', ico: '🔄' },
   { to: '/transactions/inventory', title: 'Inventory / COGS', desc: 'Monthly opening, closing & COGS', ico: '📊' }
 ]
 

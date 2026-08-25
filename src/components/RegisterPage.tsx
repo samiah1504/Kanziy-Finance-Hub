@@ -26,9 +26,12 @@ export function RegisterPage({ config }: { config: RegisterConfig }) {
   // dynamic select options
   const [expenseCategories, setExpenseCategories] = useState<string[]>([])
   const [bankAccounts, setBankAccounts] = useState<{ id: string; label: string }[]>([])
+  const [relatedBusinesses, setRelatedBusinesses] = useState<{ id: string; label: string }[]>([])
+  const [fieldFilters, setFieldFilters] = useState<Record<string, string>>({})
 
   const needsCategories = config.fields.some(f => f.optionsFrom === 'expenseCategories')
   const needsBanks = config.fields.some(f => f.optionsFrom === 'bankAccounts')
+  const needsRelated = config.fields.some(f => f.optionsFrom === 'relatedBusinesses')
 
   async function load() {
     if (!company) return
@@ -58,6 +61,13 @@ export function RegisterPage({ config }: { config: RegisterConfig }) {
           (data ?? []).map((a: any) => ({ id: a.id, label: `${a.bank_name} — ${a.account_identifier}` }))
         ))
     }
+    if (needsRelated && company) {
+      supabase.from('related_businesses').select('id, name')
+        .eq('company_id', company.id).eq('status', 'active').order('name')
+        .then(({ data }) => setRelatedBusinesses(
+          (data ?? []).map((b: any) => ({ id: b.id, label: b.name }))
+        ))
+    }
   }, [company?.id, config.table])
 
   const years = useMemo(() => {
@@ -70,12 +80,15 @@ export function RegisterPage({ config }: { config: RegisterConfig }) {
     const d = String(r.entry_date)
     if (yearFilter !== 'all' && d.slice(0, 4) !== yearFilter) return false
     if (monthFilter !== 'all' && d.slice(5, 7) !== monthFilter) return false
+    for (const [key, val] of Object.entries(fieldFilters)) {
+      if (val !== 'all' && String(r[key] ?? '') !== val) return false
+    }
     if (search) {
       const hay = JSON.stringify(r).toLowerCase()
       if (!hay.includes(search.toLowerCase())) return false
     }
     return true
-  }), [rows, yearFilter, monthFilter, search, showVoid])
+  }), [rows, yearFilter, monthFilter, search, showVoid, fieldFilters])
 
   const totals = useMemo(() => {
     const out: Record<string, number> = {}
@@ -159,6 +172,17 @@ export function RegisterPage({ config }: { config: RegisterConfig }) {
             <option key={n} value={String(i + 1).padStart(2, '0')}>{n}</option>
           ))}
         </select>
+        {(config.filterFields ?? []).map(ff => (
+          <select
+            key={ff.key}
+            value={fieldFilters[ff.key] ?? 'all'}
+            onChange={e => setFieldFilters(f => ({ ...f, [ff.key]: e.target.value }))}
+            aria-label={ff.label}
+          >
+            <option value="all">All — {ff.label}</option>
+            {ff.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        ))}
         <input
           placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)}
           aria-label="Search" style={{ flex: 1, minWidth: 140 }}
@@ -230,6 +254,7 @@ export function RegisterPage({ config }: { config: RegisterConfig }) {
           rows={rows}
           expenseCategories={expenseCategories}
           bankAccounts={bankAccounts}
+          relatedBusinesses={relatedBusinesses}
           onClose={() => setEditing(null)}
           onSaved={async () => { setEditing(null); await load() }}
         />
@@ -241,13 +266,14 @@ export function RegisterPage({ config }: { config: RegisterConfig }) {
 // ---------------------------------------------------------------------------
 
 function RegisterForm({
-  config, row, rows, expenseCategories, bankAccounts, onClose, onSaved
+  config, row, rows, expenseCategories, bankAccounts, relatedBusinesses, onClose, onSaved
 }: {
   config: RegisterConfig
   row: any
   rows: any[]
   expenseCategories: string[]
   bankAccounts: { id: string; label: string }[]
+  relatedBusinesses: { id: string; label: string }[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -286,6 +312,9 @@ function RegisterForm({
     }
     if (f.optionsFrom === 'bankAccounts') {
       return [{ value: '', label: '— none —' }, ...bankAccounts.map(a => ({ value: a.id, label: a.label }))]
+    }
+    if (f.optionsFrom === 'relatedBusinesses') {
+      return relatedBusinesses.map(b => ({ value: b.id, label: b.label }))
     }
     return f.options ?? []
   }

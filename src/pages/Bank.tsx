@@ -9,6 +9,7 @@ import { PeriodBar } from '../components/PeriodBar'
 import { Modal } from '../components/Modal'
 import { RegisterPage } from '../components/RegisterPage'
 import { bankTxnConfig, TXN_TYPES } from '../registers/bankConfig'
+import { rbTypeLabel } from '../lib/related'
 import { exportSingleSheet } from '../lib/excel'
 import * as XLSX from 'xlsx'
 
@@ -455,6 +456,7 @@ function Reconciliation() {
             <h2>Outflows — bank vs registers</h2>
             <ReconTable rows={recon.outflows} bankLabel="Bank Debits" />
           </div>
+          <RelatedBusinessSection data={data!} start={period.start} end={period.end} />
           <div className="alert info">
             Differences usually mean: cash received/paid but not yet entered in a register, a
             register entry not yet reflected in the bank, or a mis-classified bank transaction.
@@ -463,6 +465,51 @@ function Reconciliation() {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+function RelatedBusinessSection({ data, start, end }: { data: any; start: string; end: string }) {
+  const txns = (data.relatedBusinessTransactions as any[])
+    .filter(t => t.entry_date >= start && t.entry_date <= end)
+  if (!txns.length) return null
+  const name = (id: string) =>
+    (data.relatedBusinesses as any[]).find(b => b.id === id)?.name ?? '—'
+  const totalIn = txns.filter(t => t.direction === 'in').reduce((s, t) => s + num(t.amount), 0)
+  const totalOut = txns.filter(t => t.direction === 'out').reduce((s, t) => s + num(t.amount), 0)
+
+  return (
+    <div className="card">
+      <h2>Related Business Transactions <span className="muted">— explained inflows/outflows, NOT revenue</span></h2>
+      <div className="table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>Date</th><th>Description</th><th>Related Business</th><th>Type</th>
+              <th className="num">Money In</th><th className="num">Money Out</th><th>Reference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {txns.map(t => (
+              <tr key={t.id}>
+                <td>{t.entry_date}</td>
+                <td>{t.description || '—'}</td>
+                <td>{name(t.related_business_id)}</td>
+                <td>{rbTypeLabel(t.transaction_type)}</td>
+                <td className="num">{t.direction === 'in' ? ngn(t.amount) : ''}</td>
+                <td className="num">{t.direction === 'out' ? ngn(t.amount) : ''}</td>
+                <td>{t.reference ?? '—'}</td>
+              </tr>
+            ))}
+            <tr className="total">
+              <td colSpan={4}>TOTAL related-business inflows / outflows · Net movement {ngn(totalIn - totalOut)}</td>
+              <td className="num">{ngn(totalIn)}</td>
+              <td className="num">{ngn(totalOut)}</td>
+              <td />
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

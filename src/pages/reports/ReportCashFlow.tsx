@@ -41,6 +41,11 @@ export function ReportCashFlow() {
       ['Investor returns / repayments', -cf.investorReturnsPaid],
       ['Net financing cash flow', cf.netFinancing],
       [],
+      ['RELATED BUSINESS MOVEMENTS (intercompany — NOT revenue)', ''],
+      ['Related business inflows', cf.relatedInflows],
+      ['Related business outflows', -cf.relatedOutflows],
+      ['Net related business movement', cf.netRelated],
+      [],
       ['NET CASH MOVEMENT', cf.netCashMovement]
     ])
   }
@@ -99,6 +104,15 @@ export function ReportCashFlow() {
                   <Row label="Loan interest paid" value={cf.loanInterestPaid} neg />
                   <Row label="Investor returns / repayments" value={cf.investorReturnsPaid} neg />
                   <Row label="Net cash from financing activities" value={cf.netFinancing} strong />
+
+                  {(cf.relatedInflows > 0 || cf.relatedOutflows > 0) && (
+                    <>
+                      <tr className="section"><td colSpan={2}>Related business movements (intercompany — not revenue)</td></tr>
+                      <Row label="Related business inflows" value={cf.relatedInflows} />
+                      <Row label="Related business outflows" value={cf.relatedOutflows} neg />
+                      <Row label="Net related business movement" value={cf.netRelated} strong />
+                    </>
+                  )}
 
                   <Row label="NET CASH MOVEMENT FOR THE PERIOD" value={cf.netCashMovement} strong />
                 </tbody>

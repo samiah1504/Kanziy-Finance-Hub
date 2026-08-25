@@ -22,6 +22,8 @@ export interface FinancialData {
   vatWorkings: any[]
   citWorkings: any[]
   taxEntries: any[]
+  relatedBusinesses: any[]
+  relatedBusinessTransactions: any[]
 }
 
 async function all(table: string, companyId: string, endDate: string, dateCol = 'entry_date') {
@@ -44,7 +46,8 @@ export async function loadFinancialData(companyId: string, endDate: string): Pro
   const [
     sales, otherIncome, purchases, expenses, investorFunding, loans,
     capitalContributions, fixedAssets, bankAccounts, bankTransactions,
-    inventoryPeriods, vatWorkings, citWorkings, taxEntries
+    inventoryPeriods, vatWorkings, citWorkings, taxEntries,
+    relatedBusinesses, relatedBusinessTransactions
   ] = await Promise.all([
     all('sales_entries', companyId, endDate),
     all('other_income', companyId, endDate),
@@ -59,7 +62,9 @@ export async function loadFinancialData(companyId: string, endDate: string): Pro
     all('inventory_periods', companyId, endDate, 'period_month'),
     all('vat_workings', companyId, endDate, 'period_month'),
     all('cit_workings', companyId, endDate, ''),
-    all('tax_entries', companyId, endDate)
+    all('tax_entries', companyId, endDate),
+    all('related_businesses', companyId, endDate, ''),
+    all('related_business_transactions', companyId, endDate)
   ])
   return {
     endDate,
@@ -76,6 +81,8 @@ export async function loadFinancialData(companyId: string, endDate: string): Pro
     inventoryPeriods,
     vatWorkings,
     citWorkings,
-    taxEntries: posted(taxEntries)
+    taxEntries: posted(taxEntries),
+    relatedBusinesses,
+    relatedBusinessTransactions: posted(relatedBusinessTransactions)
   }
 }

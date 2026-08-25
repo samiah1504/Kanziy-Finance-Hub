@@ -13,7 +13,8 @@ const TABLE_LABELS: Record<string, string> = {
   capital_contributions: 'Capital Contribution',
   fixed_assets: 'Fixed Asset',
   bank_transactions: 'Bank Transaction',
-  tax_entries: 'Tax'
+  tax_entries: 'Tax',
+  related_business_transactions: 'Related Business'
 }
 
 /** All supporting documents on record, with links to open them. */

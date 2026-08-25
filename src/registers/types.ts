@@ -11,7 +11,7 @@ export interface FieldDef {
   required?: boolean
   options?: Option[]
   /** dynamic option sources resolved by RegisterPage */
-  optionsFrom?: 'expenseCategories' | 'bankAccounts'
+  optionsFrom?: 'expenseCategories' | 'bankAccounts' | 'relatedBusinesses'
   hint?: string
   showIf?: (values: Record<string, any>) => boolean
   defaultValue?: any
@@ -40,5 +40,7 @@ export interface RegisterConfig {
   validate?: (values: Record<string, any>) => string | null
   /** warn before saving when another row matches on all these keys */
   dupCheckKeys?: string[]
+  /** extra dropdown filters over list columns (e.g. bank transaction type) */
+  filterFields?: { key: string; label: string; options: Option[] }[]
   exportName: string
 }

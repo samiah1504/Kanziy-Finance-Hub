@@ -370,6 +370,57 @@ create table if not exists public.fixed_assets (
 create index if not exists fixed_assets_company_date_idx on public.fixed_assets (company_id, entry_date);
 
 -- ============================================================================
+-- 13b. RELATED BUSINESSES / INTERCOMPANY TRANSACTIONS
+--      Kanziy and related businesses (e.g. Coodles World) are SEPARATE legal
+--      entities. Money passing through Kanziy's bank on a related business's
+--      behalf is tracked here so it can be explained in the reconciliation —
+--      it is NEVER Kanziy sales, revenue, VAT turnover or profit.
+-- ============================================================================
+create table if not exists public.related_businesses (
+  id              uuid primary key default gen_random_uuid(),
+  company_id      uuid not null references public.companies (id) on delete cascade,
+  name            text not null,
+  relationship    text not null default 'Related Business',
+  status          text not null default 'active' check (status in ('active', 'inactive')),
+  -- Signed opening balance: positive = Kanziy owed this business,
+  -- negative = this business owed Kanziy.
+  opening_balance numeric(18, 2) not null default 0,
+  notes           text,
+  created_by      uuid default auth.uid() references public.profiles (id) on delete set null,
+  updated_by      uuid,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  unique (company_id, name)
+);
+
+create table if not exists public.related_business_transactions (
+  id                  uuid primary key default gen_random_uuid(),
+  company_id          uuid not null references public.companies (id) on delete cascade,
+  related_business_id uuid not null references public.related_businesses (id) on delete restrict,
+  entry_date          date not null,
+  transaction_type    text not null check (transaction_type in (
+                        'sale_received', 'funds_used', 'transfer_in', 'transfer_out',
+                        'funding_provided', 'expense_paid_for_them',
+                        'expense_paid_by_them', 'reimbursement', 'other')),
+  direction           text not null check (direction in ('in', 'out')),
+  amount              numeric(18, 2) not null default 0 check (amount >= 0),
+  description         text not null default '',
+  bank_account_id     uuid references public.bank_accounts (id),
+  reference           text,
+  notes               text,
+  status              text not null default 'posted' check (status in ('posted', 'void')),
+  void_reason         text,
+  created_by          uuid default auth.uid() references public.profiles (id) on delete set null,
+  updated_by          uuid,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now()
+);
+create index if not exists rbt_company_date_idx
+  on public.related_business_transactions (company_id, entry_date);
+create index if not exists rbt_business_date_idx
+  on public.related_business_transactions (related_business_id, entry_date);
+
+-- ============================================================================
 -- 14. BANK TRANSACTION REGISTER (manual entry or CSV import; used to
 --     reconcile total bank inflows against Sales + Other Income +
 --     Investor Funding + Loans + Capital Contributions + other inflows)
@@ -387,7 +438,8 @@ create table if not exists public.bank_transactions (
                           'operating_expense', 'investor_funding', 'loan_received',
                           'loan_repayment', 'capital_contribution', 'salary',
                           'tax_payment', 'refund', 'internal_transfer',
-                          'fixed_asset', 'investor_return', 'other')),
+                          'fixed_asset', 'investor_return', 'related_business', 'other')),
+  related_business_id   uuid references public.related_businesses (id) on delete set null,
   linked_table          text,
   linked_id             uuid,
   reconciliation_status text not null default 'unreconciled'
@@ -606,7 +658,8 @@ begin
     'sales_entries', 'other_income', 'purchases', 'expenses',
     'investor_funding', 'loans', 'capital_contributions', 'fixed_assets',
     'bank_transactions', 'inventory_periods', 'vat_workings', 'cit_workings',
-    'tax_entries', 'bank_accounts'
+    'tax_entries', 'bank_accounts', 'related_businesses',
+    'related_business_transactions'
   ]
   loop
     execute format('drop trigger if exists %I on public.%I', t || '_updated', t);
@@ -623,7 +676,7 @@ begin
   foreach t in array array[
     'sales_entries', 'other_income', 'purchases', 'expenses',
     'investor_funding', 'loans', 'capital_contributions', 'fixed_assets',
-    'bank_transactions', 'tax_entries'
+    'bank_transactions', 'tax_entries', 'related_business_transactions'
   ]
   loop
     execute format('drop trigger if exists %I on public.%I', t || '_no_delete', t);
@@ -689,6 +742,8 @@ alter table public.vat_workings          enable row level security;
 alter table public.cit_workings          enable row level security;
 alter table public.tax_entries           enable row level security;
 alter table public.supporting_documents  enable row level security;
+alter table public.related_businesses    enable row level security;
+alter table public.related_business_transactions enable row level security;
 alter table public.audit_logs            enable row level security;
 
 -- companies
@@ -742,7 +797,7 @@ begin
     'purchases', 'expense_categories', 'expenses', 'investor_funding',
     'loans', 'capital_contributions', 'fixed_assets', 'bank_transactions',
     'inventory_periods', 'vat_workings', 'cit_workings', 'tax_entries',
-    'supporting_documents'
+    'supporting_documents', 'related_businesses', 'related_business_transactions'
   ]
   loop
     execute format('drop policy if exists %I on public.%I', t || '_select', t);
@@ -818,6 +873,10 @@ values (
   'NGN'
 )
 on conflict (id) do nothing;
+
+insert into public.related_businesses (company_id, name, relationship, status)
+values ('a1b2c3d4-0000-4000-8000-000000000001', 'Coodles World', 'Related Business', 'active')
+on conflict (company_id, name) do nothing;
 
 insert into public.expense_categories (company_id, name, is_default)
 select 'a1b2c3d4-0000-4000-8000-000000000001', c.name, true

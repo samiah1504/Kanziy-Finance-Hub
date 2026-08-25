@@ -5,6 +5,7 @@ import {
 } from './reports'
 import { exportWorkbook, type Row, type SheetDef } from './excel'
 import { formatDate, monthKey, monthKeyLabel, num } from './format'
+import { computeRbBalances, rbTypeLabel } from './related'
 
 /**
  * Builds the full Management Accounts workbook (14 sheets) for a period.
@@ -51,6 +52,8 @@ export function buildManagementAccountsWorkbook(
     ['Investor Liabilities', bs.investorLiabilities],
     ['Loans Outstanding', bs.loansOutstanding],
     ['Tax Payables', bs.taxPayables],
+    ['Due from Related Businesses', bs.dueFromRelated],
+    ['Due to Related Businesses', bs.dueToRelated],
     ['Total Equity', bs.totalEquity],
     [],
     ['FINANCING (for the period — NOT revenue)', ''],
@@ -95,6 +98,7 @@ export function buildManagementAccountsWorkbook(
     ['Accounts Receivable', bs.accountsReceivable],
     ['Inventory', bs.inventory],
     ['Fixed Assets (at cost)', bs.fixedAssets],
+    ['Due from Related Businesses', bs.dueFromRelated],
     ['TOTAL ASSETS', bs.totalAssets],
     [],
     ['LIABILITIES', ''],
@@ -102,6 +106,7 @@ export function buildManagementAccountsWorkbook(
     ['Investor Liabilities', bs.investorLiabilities],
     ['Loans Outstanding (principal + interest)', bs.loansOutstanding],
     ['Tax Payables', bs.taxPayables],
+    ['Due to Related Businesses', bs.dueToRelated],
     ['TOTAL LIABILITIES', bs.totalLiabilities],
     [],
     ['EQUITY', ''],
@@ -147,6 +152,11 @@ export function buildManagementAccountsWorkbook(
     ['Loan interest paid', -cf.loanInterestPaid],
     ['Investor returns / repayments', -cf.investorReturnsPaid],
     ['Net cash from financing activities', cf.netFinancing],
+    [],
+    ['RELATED BUSINESS MOVEMENTS (intercompany — NOT revenue)', ''],
+    ['Related business inflows', cf.relatedInflows],
+    ['Related business outflows', -cf.relatedOutflows],
+    ['Net related business movement', cf.netRelated],
     [],
     ['NET CASH MOVEMENT FOR THE PERIOD', cf.netCashMovement]
   ]
@@ -358,6 +368,30 @@ export function buildManagementAccountsWorkbook(
     [],
     ['Unreconciled bank transactions in period', recon.unreconciledCount]
   ]
+
+  // Related Business Transactions section (intercompany — never revenue)
+  const rbTxns = data.relatedBusinessTransactions.filter(r)
+  const rbName = (id: string) => data.relatedBusinesses.find((b: any) => b.id === id)?.name ?? '—'
+  const rbIn = rbTxns.filter((t: any) => t.direction === 'in').reduce((s: number, t: any) => s + num(t.amount), 0)
+  const rbOut = rbTxns.filter((t: any) => t.direction === 'out').reduce((s: number, t: any) => s + num(t.amount), 0)
+  reconRows.push(
+    [],
+    ['RELATED BUSINESS TRANSACTIONS (intercompany — NOT revenue)', ''],
+    ['Date', 'Description', 'Related Business', 'Transaction Type', 'Money In', 'Money Out', 'Reference'],
+    ...rbTxns.map((t: any) => [
+      t.entry_date, t.description ?? '', rbName(t.related_business_id),
+      rbTypeLabel(t.transaction_type),
+      t.direction === 'in' ? num(t.amount) : '', t.direction === 'out' ? num(t.amount) : '',
+      t.reference ?? ''
+    ] as Row),
+    ['TOTAL related-business inflows / outflows', '', '', '', rbIn, rbOut, ''],
+    ['Net related-business movement', Math.round((rbIn - rbOut) * 100) / 100],
+    [],
+    ['RELATED BUSINESS BALANCES (as at ' + formatDate(end) + ')', ''],
+    ['Business', 'Opening', 'Money In', 'Money Out', 'Balance', 'Position'],
+    ...computeRbBalances(data.relatedBusinesses, data.relatedBusinessTransactions, end)
+      .map(b => [b.name, b.openingBalance, b.totalIn, b.totalOut, b.balance, b.statusText] as Row)
+  )
 
   return [
     { name: 'Management Summary', rows: summary },

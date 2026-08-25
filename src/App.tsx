@@ -7,6 +7,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Transactions } from './pages/Transactions'
 import { Inventory } from './pages/Inventory'
 import { Bank } from './pages/Bank'
+import { RelatedBusinesses } from './pages/RelatedBusinesses'
 import { Reports } from './pages/Reports'
 import { ReportPnL } from './pages/reports/ReportPnL'
 import { ReportBalanceSheet } from './pages/reports/ReportBalanceSheet'
@@ -62,6 +63,7 @@ function AppRoutes() {
           <Route path="/transactions/fixed-assets" element={<RegisterPage key="fa" config={fixedAssetsConfig} />} />
           <Route path="/transactions/tax-entries" element={<RegisterPage key="tax" config={taxEntriesConfig} />} />
           <Route path="/transactions/inventory" element={<Inventory />} />
+          <Route path="/transactions/related" element={<RelatedBusinesses />} />
           <Route path="/bank" element={<Bank />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/reports/pnl" element={<ReportPnL />} />

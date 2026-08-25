@@ -16,6 +16,7 @@ export const TXN_TYPES = [
   { value: 'refund', label: 'Refund' },
   { value: 'internal_transfer', label: 'Internal Transfer' },
   { value: 'fixed_asset', label: 'Fixed Asset' },
+  { value: 'related_business', label: 'Related Business' },
   { value: 'other', label: 'Other' }
 ]
 
@@ -38,6 +39,12 @@ export const bankTxnConfig: RegisterConfig = {
     { key: 'credit', label: 'Credit / inflow (₦)', type: 'money' },
     { key: 'debit', label: 'Debit / outflow (₦)', type: 'money' },
     { key: 'transaction_type', label: 'Transaction type', type: 'select', required: true, options: TXN_TYPES, defaultValue: 'other' },
+    {
+      key: 'related_business_id', label: 'Related business', type: 'select',
+      optionsFrom: 'relatedBusinesses', defaultValue: '',
+      showIf: v => v.transaction_type === 'related_business',
+      hint: 'Which related business this money belongs to (e.g. Coodles World). Record the detail under Transactions → Related Businesses.'
+    },
     {
       key: 'reconciliation_status', label: 'Reconciliation status', type: 'select', required: true,
       defaultValue: 'unreconciled',
@@ -62,6 +69,17 @@ export const bankTxnConfig: RegisterConfig = {
     }
   ],
   totalKeys: ['credit', 'debit'],
+  filterFields: [
+    { key: 'transaction_type', label: 'Type', options: TXN_TYPES },
+    {
+      key: 'reconciliation_status', label: 'Status',
+      options: [
+        { value: 'unreconciled', label: 'Unreconciled' },
+        { value: 'reconciled', label: 'Reconciled' },
+        { value: 'query', label: 'Query' }
+      ]
+    }
+  ],
   validate: v => {
     const credit = num(v.credit), debit = num(v.debit)
     if (credit > 0 && debit > 0) return 'A transaction is either a credit OR a debit, not both.'
@@ -69,6 +87,9 @@ export const bankTxnConfig: RegisterConfig = {
     if (!v.bank_account_id) return 'Select a bank account (create one under Bank → Accounts first).'
     if (debit > 0 && ['customer_sales', 'investor_funding', 'loan_received', 'capital_contribution'].includes(v.transaction_type)) {
       return 'That transaction type is an inflow — it should be a credit, not a debit.'
+    }
+    if (v.transaction_type === 'related_business' && !v.related_business_id) {
+      return 'Select which related business this transaction belongs to.'
     }
     return null
   },

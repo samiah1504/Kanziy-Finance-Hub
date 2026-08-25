@@ -25,6 +25,7 @@ export function ReportBalanceSheet() {
       ['Accounts Receivable', bs.accountsReceivable],
       ['Inventory', bs.inventory],
       ['Fixed Assets (at cost)', bs.fixedAssets],
+      ['Due from Related Businesses', bs.dueFromRelated],
       ['TOTAL ASSETS', bs.totalAssets],
       [],
       ['LIABILITIES', ''],
@@ -32,6 +33,7 @@ export function ReportBalanceSheet() {
       ['Investor Liabilities', bs.investorLiabilities],
       ['Loans Outstanding', bs.loansOutstanding],
       ['Tax Payables', bs.taxPayables],
+      ['Due to Related Businesses', bs.dueToRelated],
       ['TOTAL LIABILITIES', bs.totalLiabilities],
       [],
       ['EQUITY', ''],
@@ -82,6 +84,7 @@ export function ReportBalanceSheet() {
                   <Row label="Accounts Receivable" value={bs.accountsReceivable} />
                   <Row label="Inventory" value={bs.inventory} />
                   <Row label="Fixed Assets (at cost)" value={bs.fixedAssets} />
+                  {bs.dueFromRelated > 0 && <Row label="Due from Related Businesses" value={bs.dueFromRelated} />}
                   <Row label="TOTAL ASSETS" value={bs.totalAssets} strong />
 
                   <tr className="section"><td colSpan={2}>Liabilities</td></tr>
@@ -89,6 +92,7 @@ export function ReportBalanceSheet() {
                   <Row label="Investor Liabilities" value={bs.investorLiabilities} />
                   <Row label="Loans Outstanding (principal + interest)" value={bs.loansOutstanding} />
                   <Row label="Tax Payables" value={bs.taxPayables} />
+                  {bs.dueToRelated > 0 && <Row label="Due to Related Businesses" value={bs.dueToRelated} />}
                   <Row label="TOTAL LIABILITIES" value={bs.totalLiabilities} strong />
 
                   <tr className="section"><td colSpan={2}>Equity</td></tr>

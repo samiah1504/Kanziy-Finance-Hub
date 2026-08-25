@@ -3,6 +3,7 @@ import { useAuth } from '../lib/auth'
 import { usePeriod, INCORPORATION_DATE } from '../lib/period'
 import { useFinancialData } from '../lib/useFinancialData'
 import { computePnL, computeBalanceSheet, computeCashFlow } from '../lib/reports'
+import { computeRbBalances } from '../lib/related'
 import { ngn } from '../lib/format'
 import { PeriodBar } from '../components/PeriodBar'
 
@@ -79,6 +80,29 @@ export function Dashboard() {
             <Stat label="Capital Contributions" value={cf.capitalContributions} />
             <Stat label="Net Cash Movement" value={cf.netCashMovement} signed />
           </div>
+
+          {data && data.relatedBusinesses.length > 0 && (
+            <>
+              <h2 style={{ marginTop: 18 }}>Related Businesses <span className="muted">— separate entities, never revenue</span></h2>
+              <div className="grid-2">
+                {computeRbBalances(data.relatedBusinesses, data.relatedBusinessTransactions, period.end)
+                  .map(b => (
+                    <Link key={b.id} to="/transactions/related" className="card" style={{ marginBottom: 0 }}>
+                      <strong style={{ color: 'var(--ink)' }}>🔄 {b.name}</strong>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 700, margin: '4px 0', color: 'var(--ink)' }}>
+                        {ngn(Math.abs(b.balance))}
+                      </div>
+                      <div className={b.balance > 0 ? 'neg' : 'pos'} style={{ fontSize: '.82rem', fontWeight: 600 }}>
+                        {b.statusText}
+                      </div>
+                      <div className="muted" style={{ marginTop: 4 }}>
+                        Received {ngn(b.totalIn)} · Transferred {ngn(b.totalOut)} · Net {ngn(b.netMovement)}
+                      </div>
+                    </Link>
+                  ))}
+              </div>
+            </>
+          )}
 
           {!bs.balanced && (
             <div className="alert warn" style={{ marginTop: 16 }}>

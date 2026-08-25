@@ -1,5 +1,6 @@
 import type { FinancialData } from './reportData'
 import { monthKey, monthKeysBetween, num, round2 } from './format'
+import { computeRbBalances, rbMovesBank } from './related'
 
 /**
  * Management-accounts computation engine.
@@ -175,11 +176,15 @@ export interface BalanceSheet {
   accountsReceivable: number
   inventory: number
   fixedAssets: number
+  /** balances where a related business owes Kanziy (asset) */
+  dueFromRelated: number
   totalAssets: number
   accountsPayable: number
   investorLiabilities: number
   loansOutstanding: number
   taxPayables: number
+  /** balances where Kanziy owes a related business (liability) */
+  dueToRelated: number
   totalLiabilities: number
   shareCapital: number
   additionalCapital: number
@@ -214,7 +219,18 @@ export function computeBalanceSheet(
   )
   const inventory = inventoryAt(data, asAt)
   const fixedAssets = sum(upTo(data.fixedAssets), 'cost')
-  const totalAssets = round2(cashBank + accountsReceivable + inventory + fixedAssets)
+  // Intercompany balances: negative = the related business owes Kanziy
+  // (asset); positive = Kanziy owes the related business (liability).
+  const rbBalances = computeRbBalances(
+    data.relatedBusinesses, data.relatedBusinessTransactions, asAt
+  )
+  const dueFromRelated = round2(rbBalances.filter(b => b.balance < 0)
+    .reduce((s, b) => s + Math.abs(b.balance), 0))
+  const dueToRelated = round2(rbBalances.filter(b => b.balance > 0)
+    .reduce((s, b) => s + b.balance, 0))
+  const totalAssets = round2(
+    cashBank + accountsReceivable + inventory + fixedAssets + dueFromRelated
+  )
 
   const accountsPayable = round2(
     sum(upTo(data.purchases), 'outstanding') +
@@ -239,7 +255,7 @@ export function computeBalanceSheet(
   )
   const taxPayables = round2(vatPayable + otherTax + citPayable)
   const totalLiabilities = round2(
-    accountsPayable + investorLiabilities + loansOutstanding + taxPayables
+    accountsPayable + investorLiabilities + loansOutstanding + taxPayables + dueToRelated
   )
 
   const caps = upTo(data.capitalContributions)
@@ -260,8 +276,8 @@ export function computeBalanceSheet(
   const imbalance = round2(totalAssets - liabilitiesPlusEquity)
 
   return {
-    asAt, cashBank, accountsReceivable, inventory, fixedAssets, totalAssets,
-    accountsPayable, investorLiabilities, loansOutstanding, taxPayables, totalLiabilities,
+    asAt, cashBank, accountsReceivable, inventory, fixedAssets, dueFromRelated, totalAssets,
+    accountsPayable, investorLiabilities, loansOutstanding, taxPayables, dueToRelated, totalLiabilities,
     shareCapital, additionalCapital, investorEquity, retainedEarnings, totalEquity,
     liabilitiesPlusEquity, imbalance,
     balanced: Math.abs(imbalance) < 0.01
@@ -290,6 +306,10 @@ export interface CashFlow {
   investorReturnsPaid: number
   capitalContributions: number
   netFinancing: number
+  /** Related business (intercompany) bank movements — NOT revenue/expenses */
+  relatedInflows: number
+  relatedOutflows: number
+  netRelated: number
   netCashMovement: number
 }
 
@@ -338,6 +358,13 @@ export function computeCashFlow(data: FinancialData, start: string, end: string)
     loanPrincipalRepaid - loanInterestPaid - investorReturnsPaid
   )
 
+  // Related business (intercompany) movements through Kanziy's bank.
+  // These are custody/loan-like flows, never revenue or operating expenses.
+  const rbTxns = data.relatedBusinessTransactions.filter(r).filter(rbMovesBank)
+  const relatedInflows = sum(rbTxns.filter(t => t.direction === 'in'), 'amount')
+  const relatedOutflows = sum(rbTxns.filter(t => t.direction === 'out'), 'amount')
+  const netRelated = round2(relatedInflows - relatedOutflows)
+
   return {
     start, end,
     customerReceipts, otherOperatingReceipts, supplierPayments,
@@ -345,7 +372,8 @@ export function computeCashFlow(data: FinancialData, start: string, end: string)
     fixedAssetPurchases, netInvesting,
     investorFundingReceived, loansReceived, loanPrincipalRepaid,
     loanInterestPaid, investorReturnsPaid, capitalContributions, netFinancing,
-    netCashMovement: round2(netOperating + netInvesting + netFinancing)
+    relatedInflows, relatedOutflows, netRelated,
+    netCashMovement: round2(netOperating + netInvesting + netFinancing + netRelated)
   }
 }
 
@@ -374,6 +402,7 @@ const INFLOW_TYPES: [string, string][] = [
   ['investor_funding', 'Investor Funding'],
   ['loan_received', 'Loans Received'],
   ['capital_contribution', 'Capital Contributions'],
+  ['related_business', 'Related Business (NOT revenue)'],
   ['internal_transfer', 'Internal Transfers In'],
   ['refund', 'Refunds In'],
   ['other', 'Other / Unclassified']
@@ -387,6 +416,7 @@ const OUTFLOW_TYPES: [string, string][] = [
   ['loan_repayment', 'Loan Repayments'],
   ['investor_return', 'Investor Returns'],
   ['fixed_asset', 'Fixed Assets'],
+  ['related_business', 'Related Business'],
   ['internal_transfer', 'Internal Transfers Out'],
   ['refund', 'Refunds Out'],
   ['other', 'Other / Unclassified']
@@ -405,6 +435,7 @@ export function computeReconciliation(data: FinancialData, start: string, end: s
     investor_funding: cf.investorFundingReceived,
     loan_received: cf.loansReceived,
     capital_contribution: cf.capitalContributions,
+    related_business: cf.relatedInflows,
     internal_transfer: null,
     refund: null,
     other: null
@@ -417,6 +448,7 @@ export function computeReconciliation(data: FinancialData, start: string, end: s
     loan_repayment: round2(cf.loanPrincipalRepaid + cf.loanInterestPaid),
     investor_return: cf.investorReturnsPaid,
     fixed_asset: cf.fixedAssetPurchases,
+    related_business: cf.relatedOutflows,
     internal_transfer: null,
     refund: null,
     other: null
@@ -445,7 +477,7 @@ export function computeReconciliation(data: FinancialData, start: string, end: s
     totalBankOutflows: sum(txns, 'debit'),
     totalRegisterInflows: round2(
       cf.customerReceipts + cf.otherOperatingReceipts + cf.investorFundingReceived +
-      cf.loansReceived + cf.capitalContributions
+      cf.loansReceived + cf.capitalContributions + cf.relatedInflows
     ),
     unreconciledCount: txns.filter(t => t.reconciliation_status === 'unreconciled').length
   }
