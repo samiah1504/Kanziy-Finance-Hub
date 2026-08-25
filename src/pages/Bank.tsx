@@ -10,6 +10,7 @@ import { Modal } from '../components/Modal'
 import { RegisterPage } from '../components/RegisterPage'
 import { bankTxnConfig, TXN_TYPES } from '../registers/bankConfig'
 import { exportSingleSheet } from '../lib/excel'
+import * as XLSX from 'xlsx'
 
 type Tab = 'transactions' | 'accounts' | 'import' | 'reconciliation'
 
@@ -26,7 +27,7 @@ export function Bank() {
       <div className="seg no-print" style={{ marginBottom: 14 }}>
         <button className={tab === 'transactions' ? 'on' : ''} onClick={() => setTab('transactions')}>Transactions</button>
         <button className={tab === 'accounts' ? 'on' : ''} onClick={() => setTab('accounts')}>Accounts</button>
-        <button className={tab === 'import' ? 'on' : ''} onClick={() => setTab('import')}>CSV Import</button>
+        <button className={tab === 'import' ? 'on' : ''} onClick={() => setTab('import')}>Import Statement</button>
         <button className={tab === 'reconciliation' ? 'on' : ''} onClick={() => setTab('reconciliation')}>Reconciliation</button>
       </div>
       {tab === 'transactions' && <RegisterPage key="txns" config={bankTxnConfig} />}
@@ -215,21 +216,58 @@ function CsvImport({ onDone }: { onDone: () => void }) {
 
   function handleFile(file: File) {
     setError(null); setDone(null)
+    const name = file.name.toLowerCase()
+    if (name.endsWith('.pdf')) {
+      setError(
+        'PDF statements cannot be imported directly — amounts extracted from PDFs are unreliable for financial records. ' +
+        'Download the statement from your bank in Excel or CSV format instead (every Nigerian bank portal offers this), ' +
+        'then upload it here. You can still attach the PDF to records as a supporting document.'
+      )
+      return
+    }
     const reader = new FileReader()
-    reader.onload = () => {
-      const rows = parseCsv(String(reader.result))
-      if (rows.length < 2) { setError('The CSV appears empty. Expected a header row plus data rows.'); return }
-      const header = rows[0].map(h => h.trim().toLowerCase())
-      const idx = (names: string[]) => header.findIndex(h => names.some(n => h.includes(n)))
-      const iDate = idx(['date'])
-      const iDesc = idx(['desc', 'narration', 'details', 'remark'])
-      const iDebit = idx(['debit', 'withdraw', 'dr'])
-      const iCredit = idx(['credit', 'deposit', 'cr'])
-      const iAmount = idx(['amount'])
-      if (iDate < 0 || (iDebit < 0 && iCredit < 0 && iAmount < 0)) {
-        setError('Could not find the required columns. The CSV needs a Date column plus Debit/Credit (or Amount) columns.')
-        return
+    if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+      reader.onload = () => {
+        try {
+          const wb = XLSX.read(reader.result, { type: 'array' })
+          const ws = wb.Sheets[wb.SheetNames[0]]
+          const rows = (XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }) as any[][])
+            .map(r => r.map(c => String(c ?? '')))
+          processRows(rows)
+        } catch (e: any) {
+          setError('Could not read the Excel file: ' + (e?.message ?? 'unknown error'))
+        }
       }
+      reader.readAsArrayBuffer(file)
+    } else {
+      reader.onload = () => processRows(parseCsv(String(reader.result)))
+      reader.readAsText(file)
+    }
+  }
+
+  function processRows(allRows: string[][]) {
+    // Bank exports often have title/logo rows above the real header —
+    // find the first row that contains a Date column plus an amount column.
+    const isHeader = (r: string[]) => {
+      const cells = r.map(c => c.trim().toLowerCase())
+      return cells.some(c => c.includes('date')) &&
+        cells.some(c => ['debit', 'credit', 'withdraw', 'deposit', 'amount', 'dr', 'cr']
+          .some(n => c.includes(n)))
+    }
+    const headerIdx = allRows.slice(0, 25).findIndex(isHeader)
+    if (headerIdx < 0 || allRows.length < headerIdx + 2) {
+      setError('Could not find the required columns. The file needs a Date column plus Debit/Credit (or Amount) columns.')
+      return
+    }
+    const rows = allRows.slice(headerIdx)
+    const header = rows[0].map(h => h.trim().toLowerCase())
+    const idx = (names: string[]) => header.findIndex(h => names.some(n => h.includes(n)))
+    const iDate = idx(['date'])
+    const iDesc = idx(['desc', 'narration', 'details', 'remark'])
+    const iDebit = idx(['debit', 'withdraw', 'dr'])
+    const iCredit = idx(['credit', 'deposit', 'cr'])
+    const iAmount = idx(['amount'])
+    {
       const parsed = rows.slice(1).map(r => {
         const date = parseDate(r[iDate] ?? '')
         const clean = (s?: string) => num(String(s ?? '').replace(/[₦,\s]/g, ''))
@@ -249,7 +287,6 @@ function CsvImport({ onDone }: { onDone: () => void }) {
       })
       setPreview(parsed)
     }
-    reader.readAsText(file)
   }
 
   const dupCount = useMemo(() => {
@@ -287,11 +324,13 @@ function CsvImport({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="card">
-      <h2>Import bank statement (CSV)</h2>
+      <h2>Import bank statement (Excel or CSV)</h2>
       <p className="muted">
-        Export a CSV from your bank and upload it here. Needs a Date column and Debit/Credit
-        (or a single signed Amount) column. After import, classify each transaction's type so
-        reconciliation can compare bank inflows against the registers.
+        Download your statement from the bank in <strong>Excel or CSV format</strong> (not PDF)
+        and upload it here. Needs a Date column and Debit/Credit (or a single signed Amount)
+        column — extra title rows above the header are handled automatically. After import,
+        classify each transaction's type so reconciliation can compare bank inflows against
+        the registers.
       </p>
       {error && <div className="alert error">{error}</div>}
       {done != null && (
@@ -315,8 +354,8 @@ function CsvImport({ onDone }: { onDone: () => void }) {
           <span className="hint">Applied to every imported row; reclassify individual rows afterwards.</span>
         </label>
         <label className="field full">
-          <span>CSV file</span>
-          <input type="file" accept=".csv,text/csv" onChange={e => {
+          <span>Statement file (.xlsx, .xls or .csv)</span>
+          <input type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onChange={e => {
             const f = e.target.files?.[0]
             if (f) handleFile(f)
           }} />
