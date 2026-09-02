@@ -2,6 +2,14 @@ import { num } from '../lib/format'
 import type { RegisterConfig } from './types'
 
 /**
+ * Kobo-tolerant "greater than": naira amounts are entered to 2 decimal
+ * places, but naive float addition (e.g. 2701573.42 + 202618.01) produces
+ * values like 2904191.4299999997, which made exactly-equal amounts fail
+ * validation. Treat differences under half a kobo as equal.
+ */
+const gt = (a: number, b: number) => a - b > 0.005
+
+/**
  * Register definitions. These drive the generic RegisterPage: form fields,
  * list columns, totals, validation and duplicate checks per register.
  *
@@ -47,10 +55,10 @@ export const salesConfig: RegisterConfig = {
   ],
   totalKeys: ['gross_amount', 'refunds', 'discounts', 'net_sales', 'amount_received', 'receivable'],
   validate: v => {
-    if (num(v.refunds) + num(v.discounts) > num(v.gross_amount)) {
+    if (gt(num(v.refunds) + num(v.discounts), num(v.gross_amount))) {
       return 'Refunds + discounts cannot exceed gross sales.'
     }
-    if (num(v.amount_received) > num(v.gross_amount) - num(v.refunds) - num(v.discounts)) {
+    if (gt(num(v.amount_received), num(v.gross_amount) - num(v.refunds) - num(v.discounts))) {
       return 'Amount received cannot exceed net sales. If this inflow is not from sales (e.g. investor funding or a loan), record it in the correct register.'
     }
     return null
@@ -89,7 +97,7 @@ export const otherIncomeConfig: RegisterConfig = {
     if (/invest|loan|capital|share/.test(t)) {
       return 'That looks like financing, not income. Investor funding, loans and capital contributions must be recorded in their own registers.'
     }
-    if (num(v.amount_received) > num(v.amount)) return 'Amount received cannot exceed the income amount.'
+    if (gt(num(v.amount_received), num(v.amount))) return 'Amount received cannot exceed the income amount.'
     return null
   },
   dupCheckKeys: ['entry_date', 'amount', 'income_type']
@@ -145,7 +153,9 @@ export const purchasesConfig: RegisterConfig = {
     if (!v.vat_charged && num(v.vat_amount) > 0) {
       return 'VAT amount can only be entered when the supplier actually charged/documented VAT.'
     }
-    if (num(v.amount_paid) > num(v.amount)) return 'Amount paid cannot exceed the purchase amount.'
+    if (gt(num(v.amount_paid), num(v.amount) + num(v.vat_amount))) {
+      return 'Amount paid cannot exceed the purchase amount plus documented VAT.'
+    }
     return null
   },
   dupCheckKeys: ['entry_date', 'supplier_name', 'amount']
@@ -190,7 +200,7 @@ export const expensesConfig: RegisterConfig = {
     if (!v.vat_documented && num(v.vat_amount) > 0) {
       return 'VAT amount can only be entered when VAT was actually documented.'
     }
-    if (num(v.amount_paid) > num(v.amount) + num(v.vat_amount)) {
+    if (gt(num(v.amount_paid), num(v.amount) + num(v.vat_amount))) {
       return 'Amount paid cannot exceed the total expense (amount + VAT).'
     }
     return null
@@ -246,7 +256,7 @@ export const investorFundingConfig: RegisterConfig = {
   ],
   totalKeys: ['amount_received', 'amount_returned', 'return_paid', 'outstanding_balance'],
   validate: v => {
-    if (num(v.amount_returned) > num(v.amount_received)) {
+    if (gt(num(v.amount_returned), num(v.amount_received))) {
       return 'Amount returned cannot exceed the amount received.'
     }
     return null
@@ -289,10 +299,10 @@ export const loansConfig: RegisterConfig = {
     'outstanding_principal', 'outstanding_interest'
   ],
   validate: v => {
-    if (num(v.principal_repaid) > num(v.principal_amount)) {
+    if (gt(num(v.principal_repaid), num(v.principal_amount))) {
       return 'Principal repaid cannot exceed the principal amount.'
     }
-    if (num(v.interest_paid) > num(v.interest_amount)) {
+    if (gt(num(v.interest_paid), num(v.interest_amount))) {
       return 'Interest paid cannot exceed the total interest amount — update the total interest first if more interest accrued.'
     }
     return null
